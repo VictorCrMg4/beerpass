@@ -8,8 +8,11 @@ const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const UPSTASH_URL = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
+const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
+const UPSTASH_KEY = 'beerpass:rooms:v1';
 
-// Almacén en memoria de salas y archivos efímeros (sin cuentas, sin caducidad automática)
+// Almacén en memoria de salas y archivos efímeros (con respaldo opcional en Upstash Redis)
 const rooms = new Map();
 // fileId -> { id, roomId, name, mime, size, totalChunks, chunks: Buffer[], buffer: Buffer|null, ready: boolean, createdAt }
 const fileStore = new Map();
@@ -30,6 +33,66 @@ function getOrCreateRoom(roomId, roomName) {
 
 // Sala por defecto
 getOrCreateRoom('hoy', 'hoy');
+
+// ============================================================================
+// Persistencia Ligera en Upstash Redis (REST API nativa, cero dependencias)
+// ============================================================================
+let saveTimer = null;
+
+async function upstashCommand(args) {
+  if (!UPSTASH_URL || !UPSTASH_TOKEN) return null;
+  const res = await fetch(UPSTASH_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${UPSTASH_TOKEN}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(args)
+  });
+  if (!res.ok) throw new Error(`Upstash HTTP ${res.status}`);
+  return res.json();
+}
+
+async function loadRoomsFromUpstash() {
+  if (!UPSTASH_URL || !UPSTASH_TOKEN) return;
+  try {
+    const data = await upstashCommand(['GET', UPSTASH_KEY]);
+    if (data && data.result) {
+      const parsed = JSON.parse(data.result);
+      if (Array.isArray(parsed)) {
+        for (const r of parsed) {
+          if (r && r.id) {
+            rooms.set(r.id, {
+              id: r.id,
+              name: r.name || r.id,
+              pinned: Boolean(r.pinned),
+              createdAt: r.createdAt || Date.now(),
+              lastActivity: r.lastActivity || Date.now(),
+              items: Array.isArray(r.items) ? r.items : []
+            });
+          }
+        }
+      }
+    }
+    getOrCreateRoom('hoy', 'hoy');
+    console.log(`☁️  Upstash conectado: ${rooms.size} sala(s) restaurada(s)`);
+  } catch (err) {
+    console.error('Error cargando desde Upstash:', err.message);
+  }
+}
+
+function scheduleSaveRooms() {
+  if (!UPSTASH_URL || !UPSTASH_TOKEN) return;
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      const snapshot = Array.from(rooms.values());
+      await upstashCommand(['SET', UPSTASH_KEY, JSON.stringify(snapshot)]);
+    } catch (err) {
+      console.error('Error guardando en Upstash:', err.message);
+    }
+  }, 300);
+}
 
 function deleteRoomFiles(room) {
   if (!room || !room.items) return;
@@ -262,6 +325,7 @@ class MiniWebSocket {
 
         const room = getOrCreateRoom(roomId, roomName);
         room.lastActivity = Date.now();
+        scheduleSaveRooms();
 
         this.send({
           type: 'ROOM_STATE',
@@ -286,6 +350,7 @@ class MiniWebSocket {
         if (!room.items.some(i => i.id === item.id)) {
           room.items.unshift(item);
         }
+        scheduleSaveRooms();
 
         broadcastToRoom(roomId, {
           type: 'ITEM_ADDED',
@@ -307,6 +372,7 @@ class MiniWebSocket {
           fileStore.get(item.fileId).name = patch.fileName;
         }
         room.lastActivity = Date.now();
+        scheduleSaveRooms();
 
         broadcastToRoom(roomId, {
           type: 'ITEM_UPDATED',
@@ -326,6 +392,7 @@ class MiniWebSocket {
         }
         room.items = room.items.filter(i => i.id !== itemId);
         room.lastActivity = Date.now();
+        scheduleSaveRooms();
 
         broadcastToRoom(roomId, {
           type: 'ITEM_BURNED',
@@ -339,6 +406,7 @@ class MiniWebSocket {
         const { roomId } = msg;
         const room = getOrCreateRoom(roomId);
         room.pinned = !room.pinned;
+        scheduleSaveRooms();
         broadcastToRoom(roomId, {
           type: 'ROOM_PINNED_TOGGLED',
           roomId,
@@ -362,6 +430,7 @@ class MiniWebSocket {
             rooms.delete(roomId);
           }
         }
+        scheduleSaveRooms();
         broadcastToRoom(roomId, {
           type: 'ROOM_BURNED',
           roomId
@@ -375,6 +444,7 @@ class MiniWebSocket {
         if (!name || !name.trim()) return;
         const room = getOrCreateRoom(roomId);
         room.name = name.trim();
+        scheduleSaveRooms();
         broadcastToRoom(roomId, {
           type: 'ROOM_RENAMED',
           roomId,
@@ -672,10 +742,12 @@ server.on('upgrade', (req, socket) => {
   }
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log('==================================================');
-  console.log('🍺 BEERPASS — Enlace Directo iPhone <-> Escritorio');
-  console.log(`⚡ Escuchando en puerto: ${PORT}`);
-  console.log(`💻 Local: http://localhost:${PORT}`);
-  console.log('==================================================');
+loadRoomsFromUpstash().finally(() => {
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log('==================================================');
+    console.log('🍺 BEERPASS — Enlace Directo iPhone <-> Escritorio');
+    console.log(`⚡ Escuchando en puerto: ${PORT}`);
+    console.log(`💻 Local: http://localhost:${PORT}`);
+    console.log('==================================================');
+  });
 });
