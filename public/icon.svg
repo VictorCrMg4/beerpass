@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="112" fill="#0C0C0D"/>
+  <rect x="24" y="24" width="464" height="464" rx="96" fill="#161618" stroke="#222226" stroke-width="6"/>
+  <!-- Thermal Orange Bridge glyph -->
+  <path d="M120 336 L120 220 C120 160 170 112 256 112 C342 112 392 160 392 220 L392 336" fill="none" stroke="#FF4D00" stroke-width="36" stroke-linecap="round"/>
+  <line x1="90" y1="336" x2="422" y2="336" stroke="#F5F5F7" stroke-width="28" stroke-linecap="round"/>
+  <circle cx="256" cy="224" r="28" fill="#FF4D00"/>
+  <path d="M190 280 L256 224 L322 280" fill="none" stroke="#FF4D00" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

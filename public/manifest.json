@@ -1,0 +1,18 @@
+{
+  "name": "BeerPass",
+  "short_name": "BeerPass",
+  "description": "Enlace personal ligero y bidireccional entre iPhone y escritorio",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0C0C0D",
+  "theme_color": "#0C0C0D",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

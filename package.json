@@ -1,0 +1,17 @@
+{
+  "name": "beerpass",
+  "version": "1.0.0",
+  "description": "BeerPass — Enlace personal ligero y bidireccional entre iPhone y escritorio",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "pwa",
+    "beerpass",
+    "realtime",
+    "ios-safari"
+  ],
+  "author": "",
+  "license": "ISC"
+}

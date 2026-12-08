@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>BeerPass — Enlace Personal Ligero</title>
+  
+  <!-- Configuración PWA y Viewport para Safari iPhone (Standalone / Pantalla de Inicio) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="BeerPass">
+  <meta name="theme-color" content="#0C0C0D">
+  <meta name="description" content="BeerPass: enlace personal ligero y bidireccional entre iPhone y escritorio. Sin logins, sin cuentas.">
+  
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+
+  <div id="app-root">
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <!-- Menú Desplegable Izquierdo de Salas (estilo chat de IA) -->
+    <aside class="rooms-sidebar" id="rooms-sidebar" aria-label="Salas">
+      <div class="sidebar-header">
+        <div class="brand-section">
+          <div class="brand-mark" aria-hidden="true">⇄</div>
+          <span class="brand-title">Salas</span>
+        </div>
+        <button type="button" class="btn-icon-close" id="btn-close-sidebar" title="Ocultar panel de salas">✕</button>
+      </div>
+
+      <div class="sidebar-top-action">
+        <button type="button" class="btn-sidebar-new-room" id="btn-sidebar-new-room">
+          <span>+</span> Nueva sala
+        </button>
+      </div>
+
+      <div class="sidebar-rooms-list" id="rooms-list-container">
+        <!-- Lista de salas inyectadas dinámicamente -->
+      </div>
+
+      <div class="sidebar-footer">
+        <span>esto no es una nube · queda en los dos lados</span>
+      </div>
+    </aside>
+
+    <!-- Área Principal del Puente -->
+    <div class="main-workspace" id="main-workspace">
+      <!-- Header Superior (Minimalista, Enlace Directo) -->
+      <header class="app-header">
+        <div class="brand-section">
+          <button type="button" class="btn-header btn-sidebar-toggle" id="btn-toggle-sidebar" title="Abrir / ocultar salas" aria-label="Salas">
+            <span class="hamburger-glyph">☰</span>
+          </button>
+          <h1 class="brand-title">BeerPass</h1>
+        </div>
+
+        <div class="header-actions">
+          <!-- Indicador de Par Conectado -->
+          <div class="peer-status-pill" id="peer-status-pill" title="Estado de la conexión">
+            <span class="peer-dot" id="peer-dot"></span>
+            <span id="peer-status-label">conectando</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Barra de Sala Activa -->
+      <section class="room-bar">
+        <div class="room-info-group">
+          <span class="room-name-display" id="room-name-display" title="Toca para renombrar">hoy</span>
+          <span class="room-meta-pill tabular-nums" id="room-meta-pill">0 · ahora</span>
+          <span class="lifespan-badge" id="lifespan-badge" style="display:none;">Fijada 📌</span>
+        </div>
+
+        <div class="room-actions-group">
+          <button type="button" class="btn-room-action" id="btn-pin-room" title="Fijar sala">
+            📌
+          </button>
+          <button type="button" class="btn-room-action btn-burn" id="btn-burn-room" title="Quemar sala completa">
+            🔥
+          </button>
+        </div>
+      </section>
+
+      <!-- Fila de Filtros de Tipo (Arriba del Hilo) -->
+      <nav class="filters-bar" aria-label="Filtros de contenido">
+        <button type="button" class="filter-pill active" data-filter="todo">
+          Todo <span class="count">0</span>
+        </button>
+        <button type="button" class="filter-pill" data-filter="texto">
+          Texto <span class="count">0</span>
+        </button>
+        <button type="button" class="filter-pill" data-filter="imágenes">
+          Imágenes <span class="count">0</span>
+        </button>
+        <button type="button" class="filter-pill" data-filter="tablas">
+          Tablas <span class="count">0</span>
+        </button>
+        <button type="button" class="filter-pill" data-filter="archivos">
+          Archivos <span class="count">0</span>
+        </button>
+      </nav>
+
+      <!-- Banner de Transferencia Grande & Wake Lock -->
+      <div class="wake-lock-banner" id="wake-lock-banner">
+        <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+          <span class="wake-lock-pulse"></span>
+          <span id="wake-lock-hint" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Modo grande activo. Mantén la pantalla encendida.</span>
+        </div>
+        <span class="tabular-nums" id="wake-lock-eta" style="font-size: 11px; color: var(--accent-thermal); flex-shrink: 0;">Wake Lock</span>
+      </div>
+
+      <!-- Hilo Cronológico Central (Flujo Único con Glifos ↗ y ↙) -->
+      <main class="feed-container" id="feed-container">
+        <!-- Los elementos o el estado vacío se inyectan dinámicamente -->
+      </main>
+
+      <!-- Tercio Inferior: Zona de Pulgar en iPhone (44px Targets) -->
+      <footer class="bottom-sender-zone">
+        <div class="bottom-quick-bar">
+          <div class="quick-bar-left">
+            <button type="button" class="btn-thumb-quick" id="btn-quick-table" title="Abrir editor de celdas en blanco">
+              <span>⊞</span> Tabla
+            </button>
+            <button type="button" class="btn-thumb-quick" id="btn-quick-file" title="Enviar archivo o imagen">
+              <span>📎</span> Archivo
+            </button>
+            <button type="button" class="btn-thumb-quick" id="btn-quick-room" title="Crear nueva sala rápida">
+              <span>+</span> Sala
+            </button>
+            <input type="file" id="hidden-file-input" style="display: none;" />
+          </div>
+        </div>
+
+        <div class="sender-input-row">
+          <textarea id="main-text-input" 
+                    class="main-text-input" 
+                    placeholder="Pega texto, Python/VBA o escribe..." 
+                    rows="1"></textarea>
+          <button type="button" class="btn-send-main" id="btn-send-main" title="Pasar al puente">
+            ↗
+          </button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       Modales y Diálogos
+       ========================================================================== -->
+
+  <!-- Modal Crear / Renombrar Sala Rápida -->
+  <div class="modal-backdrop" id="room-name-modal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <span class="modal-badge-accent" id="room-name-badge">NUEVA SALA</span>
+          <h3 class="modal-title" id="room-name-modal-title">Crear sala rápida</h3>
+        </div>
+        <button type="button" class="btn-icon-close" id="btn-close-room-name">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.4;">
+          Salas planas y desechables. Quedan disponibles en ambos lados hasta que decidas quemarlas.
+        </p>
+        <input type="text" id="input-room-name" class="room-input-field" maxlength="32" autocomplete="off" autocorrect="off" spellcheck="false" />
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" id="btn-cancel-room-name">Cancelar</button>
+        <button type="button" class="btn-primary" id="btn-confirm-room-name">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Confirmación para Quemar / Acciones Fuertes -->
+  <div class="modal-backdrop" id="confirm-modal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <span class="modal-badge-burn" id="confirm-badge">CONFIRMAR</span>
+          <h3 class="modal-title" id="confirm-title">¿Quemar elemento?</h3>
+        </div>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 14px; color: var(--text-secondary); line-height: 1.5;" id="confirm-body">
+          Esta acción eliminará el contenido en ambos extremos de inmediato.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" id="btn-confirm-cancel">Cancelar</button>
+        <button type="button" class="btn-danger-burn" id="btn-confirm-action">Quemar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Lectura Cómoda (Long-Press en Texto/Código) -->
+  <div class="modal-backdrop" id="reader-modal">
+    <div class="modal-dialog reader-dialog">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <span class="modal-badge-accent" id="reader-lang-badge">TEXTO</span>
+          <h3 class="modal-title">Lectura</h3>
+        </div>
+        <div class="modal-actions-top">
+          <select id="reader-lang-select" class="lang-select-discrete" aria-label="Lenguaje de sintaxis">
+            <option value="text">Texto</option>
+            <option value="python">Python</option>
+            <option value="vb">Visual Basic</option>
+            <option value="sql">SQL</option>
+            <option value="javascript">JS / TS</option>
+            <option value="bash">Bash</option>
+          </select>
+          <button type="button" class="btn-icon-close" id="btn-close-reader">✕</button>
+        </div>
+      </div>
+      <div class="reader-body" id="reader-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" id="btn-reader-burn" style="color: var(--burn-red);">Quemar</button>
+        <button type="button" class="btn-primary" id="btn-reader-copy">Copiar todo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sheet de Acciones por Elemento (Long-Press en Archivos / Opciones) -->
+  <div class="modal-backdrop" id="item-actions-modal">
+    <div class="modal-dialog action-sheet-dialog">
+      <div class="modal-header">
+        <div class="modal-title-wrap" style="min-width: 0;">
+          <span class="modal-badge-accent" id="sheet-item-type">ARCHIVO</span>
+          <h3 class="modal-title" id="sheet-item-title" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Opciones</h3>
+        </div>
+        <button type="button" class="btn-icon-close" id="btn-close-sheet">✕</button>
+      </div>
+      <div class="modal-body" id="sheet-actions-list" style="gap: 8px;">
+        <!-- Acciones dinámicas -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Visor Pantalla Completa de Imágenes -->
+  <div class="modal-backdrop" id="image-viewer-modal">
+    <div class="modal-dialog img-viewer-dialog">
+      <img id="full-image-preview" class="img-viewer-full" alt="Vista Completa" />
+      <div class="img-viewer-bar">
+        <button type="button" class="btn-secondary" id="btn-viewer-save">Guardar / Compartir</button>
+        <button type="button" class="btn-primary" id="btn-viewer-close">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notificación Flotante (Toast) -->
+  <div class="toast-msg" id="toast-notification"></div>
+
+  <!-- Scripts en orden de dependencia -->
+  <script src="/js/syntax-highlighter.js"></script>
+  <script src="/js/table-editor.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
